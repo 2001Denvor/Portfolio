@@ -22,3 +22,32 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Personal documents and photos
+/public/GANGA FERNANDO.pdf
+/public/profile.jpg
+
+# Private certificates
+/public/Certificates/
+
+# Backend environment variables and secrets
+/server/.env
+/server/.env.*
+!/server/.env.example
+
+# Google OAuth credentials and tokens
+/server/private/
+server/token.json
+server/client_secret*.json
+token.json
+client_secret*.json
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+/server/sample.pdf
+
+/server/eng.traineddata

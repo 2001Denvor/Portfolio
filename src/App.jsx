@@ -1,4 +1,130 @@
+import { useState } from "react";
+import { useEffect } from "react";
+import CertificateGallery from "./CertificateGallery";
+import CertificateAdmin from "./assets/CertificateAdmin.jsx";
 function App() {
+  const [certificates, setCertificates] = useState(() => {
+  const savedCertificates = localStorage.getItem("portfolioCertificates");
+
+  if (savedCertificates) {
+    try {
+      return JSON.parse(savedCertificates);
+    } catch {
+      localStorage.removeItem("portfolioCertificates");
+    }
+  }
+
+  return [
+  {
+  title: "Google AI Essentials",
+  issuer: "Google · Coursera",
+  category: "AI",
+  date: "2025-10-14",
+  file: "/Certificates/Google_AI_Essentials.pdf",
+},
+  {
+    title: "Innovating with Google Cloud AI",
+    issuer: "Google Cloud",
+    category: "AI",
+    file: "/Certificates/Innovating_with_Google_Cloud_AI.pdf",
+  },
+  {
+    title: "Accredited Generative AI Fundamentals",
+    issuer: "Databricks",
+    category: "AI",
+    file: "/Certificates/Databricks_Generative_AI.pdf",
+  },
+  {
+    title: "Oracle Cloud Infrastructure AI Foundations",
+    issuer: "Oracle University",
+    category: "AI",
+    file: "/Certificates/Oracle_AI_Foundations.pdf",
+  },
+  {
+    title: "AI-Powered DevOps",
+    issuer: "Kodekloud",
+    category: "Cloud & DevOps",
+    file: "/Certificates/AI_Powered_DevOps.pdf",
+  },
+  {
+    title: "Linux for Absolute Beginners",
+    issuer: "kodekloud",
+    category: "Cloud & DevOps",
+    file: "/Certificates/Linux_Absolute_Beginners.pdf",
+  },
+  {
+    title: "Python Intermediate",
+    issuer: "Sololearn",
+    category: "Programming",
+    file: "/Certificates/Python_Intermediate.pdf",
+  },
+  {
+    title: "Java Intermediate",
+    issuer: "Sololearn",
+    category: "Programming",
+    file: "/Certificates/Java_Intermediate.pdf",
+  },
+  {
+    title: "Introduction to Cybersecurity",
+    issuer: "Simplilearn",
+    category: "Cybersecurity",
+    file: "/Certificates/Introduction_to_Cybersecurity.pdf",
+  },
+  {
+    title: "Introduction to Cryptography",
+    issuer: "WOLFRAM U",
+    category: "Cybersecurity",
+    file: "/Certificates/Introduction_to_Cryptography.pdf",
+  },
+  {
+    title: "Dean's Award List 2023",
+    issuer: "The Open University of Sri Lanka",
+    category: "Academic Awards",
+    file: "/Certificates/Deans_Award_List_2023.jpeg",
+  },
+  {
+    title: "Dean's Award List 2024",
+    issuer: "The Open University of Sri Lanka",
+    category: "Academic Awards",
+    file: "/Certificates/Deans_Award_List_2024.jpeg",
+  },
+
+  ];
+});
+
+  const getLatestCertificates = (category) =>
+    certificates
+      .filter(
+        (certificate) =>
+          certificate.category === category &&
+          certificate.approved !== false
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.addedAt || b.date || 0) -
+          new Date(a.addedAt || a.date || 0)
+      )
+      .slice(0, 4);
+
+useEffect(() => {
+  localStorage.setItem(
+    "portfolioCertificates",
+    JSON.stringify(certificates)
+  );
+}, [certificates]);
+
+  if (window.location.pathname === "/certificates") {
+  return <CertificateGallery certificates={certificates} />;
+}
+
+  if (window.location.pathname === "/admin") {
+  return (
+    <CertificateAdmin
+      certificates={certificates}
+      setCertificates={setCertificates}
+    />
+  );
+  }
   return (
     <div>
       {/* Navbar */}
@@ -12,6 +138,7 @@ function App() {
           <a href="#experience">Experience</a>
           <a href="#education">Education</a>
           <a href="#leadership">Leadership</a>
+          <a href="#certifications">Certifications</a>
           <a href="#contact">Contact</a>
         </div>
       </nav>
@@ -464,7 +591,157 @@ function App() {
             </div>
           </div>
         </div>
+      </section>    
+      
+      
+      {/* Certifications Section */}
+      <section id="certifications" className="certifications-section">
+        <div className="section-heading">
+          <p className="section-small-title">MY PROFESSIONAL DEVELOPMENT</p>
+          <h2>Certifications & Achievements</h2>
+          <p>
+            Professional certifications and continuous learning in artificial
+            intelligence, cloud technologies, and data science.
+          </p>
+        </div>
+
+                {/* AI & ML */}
+        <div className="certificate-group">
+          <h3 className="certificate-group-title">AI & ML</h3>
+          <div className="certificates-grid">
+            {getLatestCertificates("AI").map((certificate) => (
+              <div className="certificate-card" key={certificate.id || certificate.file || certificate.title}>
+                <div className="certificate-icon">AI</div>
+                <h3>{certificate.title}</h3>
+                <p>{certificate.issuer}</p>
+                {certificate.description && <p>{certificate.description}</p>}
+                {certificate.file && (
+                  <a href={certificate.file} target="_blank" rel="noopener noreferrer">
+                    View Certificate ↗
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+              {/* Cloud & DevOps */}
+        <div className="certificate-group">
+          <h3 className="certificate-group-title">Cloud & DevOps</h3>
+
+          <div className="certificates-grid">
+            {getLatestCertificates("Cloud & DevOps").map((certificate) => (
+              <div
+                className="certificate-card"
+                key={certificate.file || certificate.title}
+              >
+                <div className="certificate-icon">DO</div>
+                <h3>{certificate.title}</h3>
+                <p>{certificate.issuer}</p>
+
+                {certificate.file && (
+                  <a
+                    href={certificate.file}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    View Certificate ↗
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+              {/* Programming */}
+          <div className="certificate-group">
+            <h3 className="certificate-group-title">Programming</h3>
+            <div className="certificates-grid">
+              {getLatestCertificates("Programming").map((certificate) => (
+                <div className="certificate-card" key={certificate.id || certificate.file || certificate.title}>
+                  <div className="certificate-icon">PY</div>
+                  <h3>{certificate.title}</h3>
+                  <p>{certificate.issuer}</p>
+                  {certificate.description && <p>{certificate.description}</p>}
+                  {certificate.file && (
+                    <a href={certificate.file} target="_blank" rel="noopener noreferrer">
+                      View Certificate ↗
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+        {/* Cybersecurity */}
+        <div className="certificate-group">
+          <h3 className="certificate-group-title">Cybersecurity</h3>
+          <div className="certificates-grid">
+            {getLatestCertificates("Cybersecurity").map((certificate) => (
+              <div className="certificate-card" key={certificate.id || certificate.file || certificate.title}>
+                <div className="certificate-icon">CS</div>
+                <h3>{certificate.title}</h3>
+                <p>{certificate.issuer}</p>
+                {certificate.description && <p>{certificate.description}</p>}
+                {certificate.file && (
+                  <a href={certificate.file} target="_blank" rel="noopener noreferrer">
+                    View Certificate ↗
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Academic Achievements */}
+        <div className="certificate-group">
+          <h3 className="certificate-group-title">Academic Achievements</h3>
+          <div className="certificates-grid">
+            {getLatestCertificates("Academic Awards").map((certificate) => (
+              <div className="certificate-card dean-award-card" key={certificate.id || certificate.file || certificate.title}>
+                <div className="certificate-icon">🏆</div>
+                <h3>{certificate.title}</h3>
+                <p>{certificate.issuer}</p>
+                {certificate.description && <p>{certificate.description}</p>}
+                {certificate.file && (
+                  <a href={certificate.file} target="_blank" rel="noopener noreferrer">
+                    View Award ↗
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* IoT */}
+        <div className="certificate-group">
+          <h3 className="certificate-group-title">IoT</h3>
+          <div className="certificates-grid">
+            {getLatestCertificates("IoT").map((certificate) => (
+              <div className="certificate-card" key={certificate.id || certificate.file || certificate.title}>
+                <div className="certificate-icon">IoT</div>
+                <h3>{certificate.title}</h3>
+                <p>{certificate.issuer}</p>
+                {certificate.description && <p>{certificate.description}</p>}
+                {certificate.file && (
+                  <a href={certificate.file} target="_blank" rel="noopener noreferrer">
+                    View Certificate ↗
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* View All Certificates */}
+        <div className="view-all-certificates">
+          <a href="/certificates">
+            View All Certificates →
+          </a>
+        </div>
       </section>
+
+
 
       {/* Contact Section */}
       <section id="contact" className="contact-section">
