@@ -1,96 +1,11 @@
-import { useState } from "react";
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import CertificateGallery from "./CertificateGallery";
 import CertificateAdmin from "./assets/CertificateAdmin.jsx";
 function App() {
-  const [certificates, setCertificates] = useState(() => {
-  const savedCertificates = localStorage.getItem("portfolioCertificates");
+  const [certificates, setCertificates] = useState([]);
 
-  if (savedCertificates) {
-    try {
-      return JSON.parse(savedCertificates);
-    } catch {
-      localStorage.removeItem("portfolioCertificates");
-    }
-  }
-
-  return [
-  {
-  title: "Google AI Essentials",
-  issuer: "Google · Coursera",
-  category: "AI",
-  date: "2025-10-14",
-  file: "/Certificates/Google_AI_Essentials.pdf",
-},
-  {
-    title: "Innovating with Google Cloud AI",
-    issuer: "Google Cloud",
-    category: "AI",
-    file: "/Certificates/Innovating_with_Google_Cloud_AI.pdf",
-  },
-  {
-    title: "Accredited Generative AI Fundamentals",
-    issuer: "Databricks",
-    category: "AI",
-    file: "/Certificates/Databricks_Generative_AI.pdf",
-  },
-  {
-    title: "Oracle Cloud Infrastructure AI Foundations",
-    issuer: "Oracle University",
-    category: "AI",
-    file: "/Certificates/Oracle_AI_Foundations.pdf",
-  },
-  {
-    title: "AI-Powered DevOps",
-    issuer: "Kodekloud",
-    category: "Cloud & DevOps",
-    file: "/Certificates/AI_Powered_DevOps.pdf",
-  },
-  {
-    title: "Linux for Absolute Beginners",
-    issuer: "kodekloud",
-    category: "Cloud & DevOps",
-    file: "/Certificates/Linux_Absolute_Beginners.pdf",
-  },
-  {
-    title: "Python Intermediate",
-    issuer: "Sololearn",
-    category: "Programming",
-    file: "/Certificates/Python_Intermediate.pdf",
-  },
-  {
-    title: "Java Intermediate",
-    issuer: "Sololearn",
-    category: "Programming",
-    file: "/Certificates/Java_Intermediate.pdf",
-  },
-  {
-    title: "Introduction to Cybersecurity",
-    issuer: "Simplilearn",
-    category: "Cybersecurity",
-    file: "/Certificates/Introduction_to_Cybersecurity.pdf",
-  },
-  {
-    title: "Introduction to Cryptography",
-    issuer: "WOLFRAM U",
-    category: "Cybersecurity",
-    file: "/Certificates/Introduction_to_Cryptography.pdf",
-  },
-  {
-    title: "Dean's Award List 2023",
-    issuer: "The Open University of Sri Lanka",
-    category: "Academic Awards",
-    file: "/Certificates/Deans_Award_List_2023.jpeg",
-  },
-  {
-    title: "Dean's Award List 2024",
-    issuer: "The Open University of Sri Lanka",
-    category: "Academic Awards",
-    file: "/Certificates/Deans_Award_List_2024.jpeg",
-  },
-
-  ];
-});
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
 
   const getLatestCertificates = (category) =>
     certificates
@@ -104,14 +19,57 @@ function App() {
           new Date(b.addedAt || b.date || 0) -
           new Date(a.addedAt || a.date || 0)
       )
-      .slice(0, 4);
+      .slice(0, 2);
 
 useEffect(() => {
-  localStorage.setItem(
-    "portfolioCertificates",
-    JSON.stringify(certificates)
-  );
-}, [certificates]);
+  const fetchCertificates = async () => {
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/certificates`
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch approved certificates.");
+      }
+
+      const data = await response.json();
+
+      const approvedCertificates = Array.isArray(data)
+        ? data
+        : Array.isArray(data.certificates)
+        ? data.certificates
+        : [];
+
+      const formattedCertificates = approvedCertificates.map(
+  (certificate) => ({
+    ...certificate,
+
+    id: certificate.driveFileId || certificate.id,
+
+    file: certificate.file?.startsWith("http")
+      ? certificate.file
+      : `${API_BASE_URL}${certificate.file}`,
+
+    date:
+      certificate.earnedDate ||
+      certificate.issuedDate ||
+      "",
+
+    addedAt:
+      certificate.approvedAt ||
+      certificate.earnedDate ||
+      certificate.issuedDate ||
+      "",
+  })
+);
+      setCertificates(formattedCertificates);
+    } catch (error) {
+      console.error("Certificate loading error:", error);
+    }
+  };
+
+  fetchCertificates();
+}, []);
 
   if (window.location.pathname === "/certificates") {
   return <CertificateGallery certificates={certificates} />;
@@ -125,6 +83,9 @@ useEffect(() => {
     />
   );
   }
+
+  
+
   return (
     <div>
       {/* Navbar */}

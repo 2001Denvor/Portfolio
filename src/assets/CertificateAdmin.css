@@ -418,3 +418,26 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+.password-input-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.password-input-wrapper input {
+  width: 100%;
+  padding-right: 45px;
+}
+
+.password-toggle {
+  position: absolute;
+  height: 100%;
+  right: 12px;
+  top: 20%;
+  transform: translateY(-50%);
+  border:none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 18px;
+  padding: 5px;
+}

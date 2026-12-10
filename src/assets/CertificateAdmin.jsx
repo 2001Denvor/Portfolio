@@ -66,6 +66,7 @@ function CertificateAdmin({ certificates = [], setCertificates }) {
   const [removedCertificates, setRemovedCertificates] = useState([]);
   const [removedLoading, setRemovedLoading] = useState(true);
   const [restoringId, setRestoringId] = useState(null);
+  const [permanentlyDeletingId, setPermanentlyDeletingId] = useState(null);
   const [approvedLoading, setApprovedLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
@@ -83,6 +84,7 @@ function CertificateAdmin({ certificates = [], setCertificates }) {
   const [authenticated, setAuthenticated] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
 
@@ -340,16 +342,103 @@ async function saveMetadata(driveFileId) {
       }
 
       setMessage(`Approved: ${data.certificate?.title || "Certificate"}`);
-      await Promise.all([
-        loadPendingCertificates(),
-        loadApprovedCount(),
-      ]);
+      // Reload the public approved certificates from the backend.
+const publicResponse = await fetch(
+  `${API_BASE_URL}/api/certificates`
+);
+
+if (!publicResponse.ok) {
+  throw new Error("Could not refresh public certificates.");
+}
+
+const publicData = await publicResponse.json();
+
+const approvedCertificates = Array.isArray(publicData)
+  ? publicData
+  : Array.isArray(publicData.certificates)
+  ? publicData.certificates
+  : [];
+
+// Synchronise the main portfolio and Certificate Gallery.
+if (typeof setCertificates === "function") {
+  const formattedCertificates = approvedCertificates.map(
+    (certificate) => ({
+      ...certificate,
+      id: certificate.driveFileId || certificate.id,
+      file: certificate.file
+        ? certificate.file.startsWith("http")
+          ? certificate.file
+          : `${API_BASE_URL}${certificate.file}`
+        : "",
+      date:
+        certificate.earnedDate ||
+        certificate.issuedDate ||
+        "",
+      addedAt:
+        certificate.approvedAt ||
+        certificate.earnedDate ||
+        certificate.issuedDate ||
+        "",
+    })
+  );
+
+  setCertificates(formattedCertificates);
+}
+
+// Refresh Admin Panel information.
+await Promise.all([
+  loadApprovedCount(),
+  loadRemovedCertificates(),
+]);
     } catch (err) {
       setError(err.message || "Could not approve the certificate.");
     } finally {
       setApprovingId(null);
     }
   }
+
+  async function refreshPublicCertificates() {
+  const response = await fetch(
+    `${API_BASE_URL}/api/certificates`
+  );
+
+  if (!response.ok) {
+    throw new Error("Could not refresh public certificates.");
+  }
+
+  const data = await response.json();
+
+  const publicCertificates = Array.isArray(data)
+    ? data
+    : Array.isArray(data.certificates)
+    ? data.certificates
+    : [];
+
+  const formattedCertificates = publicCertificates.map(
+    (certificate) => ({
+      ...certificate,
+      id: certificate.driveFileId || certificate.id,
+      file: certificate.file
+        ? certificate.file.startsWith("http")
+          ? certificate.file
+          : `${API_BASE_URL}${certificate.file}`
+        : "",
+      date:
+        certificate.earnedDate ||
+        certificate.issuedDate ||
+        "",
+      addedAt:
+        certificate.approvedAt ||
+        certificate.earnedDate ||
+        certificate.issuedDate ||
+        "",
+    })
+  );
+
+  if (typeof setCertificates === "function") {
+    setCertificates(formattedCertificates);
+  }
+}
 
   const handleDeleteApproved = async (driveFileId, certificateTitle) => {
   const confirmed = window.confirm(
@@ -368,8 +457,11 @@ async function saveMetadata(driveFileId) {
         driveFileId
       )}/approved`,
       {
+      
         method: "DELETE",
+        credentials: "include",
       }
+      
     );
 
     const data = await response.json();
@@ -379,9 +471,10 @@ async function saveMetadata(driveFileId) {
     }
 
     await Promise.all([
-      loadApprovedCount(),
-      loadRemovedCertificates(),
-    ]);
+  loadApprovedCount(),
+  loadRemovedCertificates(),
+  refreshPublicCertificates(),
+]);
 
 setMessage("Approved certificate removed successfully.");
   } catch (error) {
@@ -409,6 +502,7 @@ const handleRestore = async (driveFileId, certificateTitle) => {
       )}/restore`,
       {
         method: "POST",
+        credentials: "include",
       }
     );
 
@@ -419,9 +513,10 @@ const handleRestore = async (driveFileId, certificateTitle) => {
     }
 
     await Promise.all([
-      loadApprovedCount(),
-      loadRemovedCertificates(),
-    ]);
+  loadApprovedCount(),
+  loadRemovedCertificates(),
+  refreshPublicCertificates(),
+]);
 
     setMessage("Certificate restored successfully.");
   } catch (error) {
@@ -430,6 +525,50 @@ const handleRestore = async (driveFileId, certificateTitle) => {
     setRestoringId(null);
   }
 };
+
+
+const handlePermanentDelete = async (driveFileId, certificateTitle) => {
+  const confirmed = window.confirm(
+    `Permanently delete "${certificateTitle}" from the portfolio archive? This cannot be undone. The original Google Drive file will remain untouched.`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setPermanentlyDeletingId(driveFileId);
+    setError("");
+    setMessage("");
+
+    const response = await fetch(
+      `${API_BASE_URL}/admin/certificates/${encodeURIComponent(
+        driveFileId
+      )}/removed`,
+      {
+        method: "DELETE",
+        credentials: "include",
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "Could not permanently delete certificate."
+      );
+    }
+
+    await loadRemovedCertificates();
+
+    setMessage(
+      `"${certificateTitle}" permanently deleted from the portfolio archive.`
+    );
+  } catch (error) {
+    setError(error.message || "Could not permanently delete certificate.");
+  } finally {
+    setPermanentlyDeletingId(null);
+  }
+};
+
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -472,14 +611,23 @@ if (!authenticated) {
       <form onSubmit={handleLogin}>
         <label htmlFor="admin-password">Admin password</label>
 
-        <input
-          id="admin-password"
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          autoComplete="current-password"
-          required
-        />
+        <div className="password-input-wrapper">
+  <input
+    type={showPassword ? "text" : "password"}
+    placeholder="Enter password"
+    value={password}
+    onChange={(e) => setPassword(e.target.value)}
+  />
+
+  <button
+    type="button"
+    className="password-toggle"
+    onClick={() => setShowPassword((prev) => !prev)}
+    aria-label={showPassword ? "Hide password" : "Show password"}
+  >
+    {showPassword ? "🙈" : "👁"}
+  </button>
+</div>
 
         {loginError && <p role="alert">{loginError}</p>}
 
@@ -902,6 +1050,28 @@ if (!authenticated) {
                     ? "Restoring..."
                     : "Restore"}
                 </button>
+
+
+                <button
+                  type="button"
+                  className="delete-certificate-btn"
+                  onClick={() =>
+                    handlePermanentDelete(
+                      certificate.driveFileId,
+                      certificate.title
+                    )
+                  }
+                  disabled={
+                    permanentlyDeletingId === certificate.driveFileId ||
+                    restoringId === certificate.driveFileId
+                  }
+                >
+                  {permanentlyDeletingId === certificate.driveFileId
+                    ? "Permanently Deleting..."
+                    : "Permanently Delete"}
+                </button>
+
+
               </article>
             ))}
           </div>

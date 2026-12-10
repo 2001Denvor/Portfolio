@@ -298,7 +298,22 @@ app.use(
   })
 );
 // Add security-related HTTP headers.
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: {
+      policy: "cross-origin",
+    },
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        "frame-ancestors": [
+          "'self'",
+          "http://localhost:5173",
+        ],
+      },
+    },
+  })
+);
 
 // Limit incoming JSON request size.
 app.use(express.json({ limit: "1mb" }));
@@ -432,6 +447,72 @@ app.get("/admin/session", requireAdmin, (req, res) => {
     authenticated: true,
   });
 });
+
+
+// Permanently delete a certificate from the removed archive only.
+// The original Google Drive file is NOT deleted.
+app.delete(
+  "/admin/certificates/:driveFileId/removed",
+  async (req, res) => {
+    try {
+      const { driveFileId } = req.params;
+
+      const removedFile = path.join(
+        privateDir,
+        "certificates-removed.json"
+      );
+
+      let removedCertificates = [];
+
+      try {
+        removedCertificates = JSON.parse(
+          await fs.readFile(removedFile, "utf8")
+        );
+      } catch (error) {
+        if (error.code === "ENOENT") {
+          return res.status(404).json({
+            error: "No removed certificates were found.",
+          });
+        }
+        throw error;
+      }
+
+      const certificateExists = removedCertificates.some(
+        (item) => item.driveFileId === driveFileId
+      );
+
+      if (!certificateExists) {
+        return res.status(404).json({
+          error: "Certificate not found in the removed archive.",
+        });
+      }
+
+      const updatedRemovedCertificates = removedCertificates.filter(
+        (item) => item.driveFileId !== driveFileId
+      );
+
+      await fs.writeFile(
+        removedFile,
+        JSON.stringify(updatedRemovedCertificates, null, 2),
+        { mode: 0o600 }
+      );
+
+      return res.json({
+        message: "Certificate permanently removed from the archive.",
+      });
+    } catch (error) {
+      console.error(
+        "Could not permanently remove certificate:",
+        error.message
+      );
+
+      return res.status(500).json({
+        error: "Could not permanently remove certificate.",
+      });
+    }
+  }
+);
+
 
 // Admin logout
 app.post("/admin/logout", (req, res) => {
@@ -1674,6 +1755,8 @@ app.get("/api/certificates", async (req, res) => {
           certificate.category
       )
       .map((certificate) => ({
+        driveFileId: certificate.driveFileId,
+        file: `/api/certificates/${encodeURIComponent(certificate.driveFileId)}/file`,
         title: certificate.title,
         category: certificate.category,
         issuer: certificate.issuer,
@@ -1692,6 +1775,98 @@ app.get("/api/certificates", async (req, res) => {
     });
   }
 });
+
+
+// Securely serve certificate files only when they are approved.
+app.get("/api/certificates/:driveFileId/file", async (req, res) => {
+  try {
+    const { driveFileId } = req.params;
+
+    const approvedFile = path.join(
+      privateDir,
+      "certificates-approved.json"
+    );
+
+    let approvedCertificates = [];
+
+    try {
+      approvedCertificates = JSON.parse(
+        await fs.readFile(approvedFile, "utf8")
+      ).map(normalizeCertificateMetadata);
+    } catch (error) {
+      if (error.code === "ENOENT") {
+        return res.status(404).json({
+          error: "Approved certificate not found.",
+        });
+      }
+      throw error;
+    }
+
+    const certificate = approvedCertificates.find(
+      (item) =>
+        item.driveFileId === driveFileId &&
+        item.status === "approved"
+    );
+
+    if (!certificate) {
+      return res.status(404).json({
+        error: "Certificate is not approved or does not exist.",
+      });
+    }
+
+    const allowedMimeTypes = [
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+    ];
+
+    if (!allowedMimeTypes.includes(certificate.mimeType)) {
+      return res.status(415).json({
+        error: "Unsupported certificate file type.",
+      });
+    }
+
+    const tokens = await readGoogleTokens();
+
+    if (!tokens.refresh_token) {
+      return res.status(401).json({
+        error: "Google Drive is not authorized.",
+      });
+    }
+
+    oauth2Client.setCredentials(tokens);
+
+    const drive = google.drive({
+      version: "v3",
+      auth: oauth2Client,
+    });
+
+    const response = await drive.files.get(
+      {
+        fileId: driveFileId,
+        alt: "media",
+        supportsAllDrives: true,
+      },
+      {
+        responseType: "arraybuffer",
+      }
+    );
+
+    res.set("Content-Type", certificate.mimeType);
+    res.set("Content-Disposition", "inline");
+    res.set("Cache-Control", "no-store");
+    res.set("X-Content-Type-Options", "nosniff");
+
+    return res.send(Buffer.from(response.data));
+  } catch (error) {
+    console.error("Could not serve certificate file:", error.message);
+
+    return res.status(500).json({
+      error: "Could not retrieve certificate file.",
+    });
+  }
+});
+
 
 
 app.listen(PORT, () => {

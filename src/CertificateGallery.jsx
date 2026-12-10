@@ -12,37 +12,47 @@ const categories = [
   "Academic Awards",
 ];
 
+function getFileType(certificate = {}) {
+  const file = String(certificate.file || "").toLowerCase();
+  const mimeType = String(certificate.mimeType || "").toLowerCase();
+
+  if (mimeType === "application/pdf" || /\.pdf(\?|#|$)/i.test(file)) {
+    return "PDF";
+  }
+
+  if (
+    mimeType.startsWith("image/") ||
+    /\.(jpg|jpeg|png|webp|gif)(\?|#|$)/i.test(file)
+  ) {
+    return "IMAGE";
+  }
+
+  return "FILE";
+}
+
 function CertificateGallery({ certificates = [] }) {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchTerm, setSearchTerm] = useState("");
   const [previewCertificate, setPreviewCertificate] = useState(null);
 
   const filteredCertificates = certificates.filter((certificate) => {
+    const category = String(certificate.category || "");
+    const title = String(certificate.title || "");
+    const issuer = String(certificate.issuer || "");
+
     const matchesCategory =
       selectedCategory === "All" ||
-      certificate.category === selectedCategory;
+      category === selectedCategory;
 
     const searchText = searchTerm.toLowerCase().trim();
 
     const matchesSearch =
-      certificate.title.toLowerCase().includes(searchText) ||
-      certificate.issuer.toLowerCase().includes(searchText) ||
-      certificate.category.toLowerCase().includes(searchText);
+      title.toLowerCase().includes(searchText) ||
+      issuer.toLowerCase().includes(searchText) ||
+      category.toLowerCase().includes(searchText);
 
     return matchesCategory && matchesSearch;
   });
-
-  function getFileType(file = "") {
-    const lowerFile = file.toLowerCase();
-
-    if (lowerFile.endsWith(".pdf")) return "PDF";
-
-    if (/\.(jpg|jpeg|png|webp|gif)$/i.test(lowerFile)) {
-      return "IMAGE";
-    }
-
-    return "FILE";
-  }
 
   return (
     <main className="gallery-page">
@@ -51,7 +61,9 @@ function CertificateGallery({ certificates = [] }) {
           ← Back to Portfolio
         </a>
 
-        <p className="section-small-title">MY LEARNING JOURNEY</p>
+        <p className="section-small-title">
+          MY LEARNING JOURNEY
+        </p>
 
         <h1>Certificate Gallery</h1>
 
@@ -62,6 +74,7 @@ function CertificateGallery({ certificates = [] }) {
         </p>
       </header>
 
+      {/* Search */}
       <div className="gallery-search">
         <input
           type="text"
@@ -72,6 +85,7 @@ function CertificateGallery({ certificates = [] }) {
         />
       </div>
 
+      {/* Category Filters */}
       <nav
         className="gallery-filters"
         aria-label="Certificate categories"
@@ -90,29 +104,35 @@ function CertificateGallery({ certificates = [] }) {
         ))}
       </nav>
 
+      {/* Certificate Count */}
       <p className="gallery-count">
         Showing {filteredCertificates.length} certificate(s)
       </p>
 
+      {/* Certificate Cards */}
       <section className="gallery-grid">
         {filteredCertificates.length > 0 ? (
           filteredCertificates.map((certificate, index) => (
             <article
               className="gallery-card"
-              key={`${certificate.title}-${index}`}
+              key={
+                certificate.driveFileId ||
+                certificate.id ||
+                `${certificate.title || "certificate"}-${index}`
+              }
             >
               <div className="gallery-card-icon">
-                <span>{getFileType(certificate.file)}</span>
+                <span>{getFileType(certificate)}</span>
               </div>
 
               <p className="gallery-category">
-                {certificate.category}
+                {certificate.category || "Uncategorized"}
               </p>
 
-              <h2>{certificate.title}</h2>
+              <h2>{certificate.title || "Untitled Certificate"}</h2>
 
               <p className="gallery-issuer">
-                {certificate.issuer}
+                {certificate.issuer || "Issuer not specified"}
               </p>
 
               {certificate.date && (
@@ -143,6 +163,7 @@ function CertificateGallery({ certificates = [] }) {
         )}
       </section>
 
+      {/* Certificate Preview Modal */}
       {previewCertificate && previewCertificate.file && (
         <div
           className="preview-overlay"
@@ -165,27 +186,23 @@ function CertificateGallery({ certificates = [] }) {
               </button>
             </div>
 
-            {previewCertificate.file.toLowerCase().endsWith(".pdf") ? (
+            {getFileType(previewCertificate) === "PDF" ? (
               <iframe
                 src={previewCertificate.file}
                 title={previewCertificate.title}
                 className="preview-frame"
               />
-            ) : (
+            ) : getFileType(previewCertificate) === "IMAGE" ? (
               <img
                 src={previewCertificate.file}
                 alt={previewCertificate.title}
                 className="preview-image"
               />
+            ) : (
+              <p>
+                Preview is not available for this file type.
+              </p>
             )}
-
-            <a
-              href={previewCertificate.file}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open in New Tab ↗
-            </a>
           </div>
         </div>
       )}
